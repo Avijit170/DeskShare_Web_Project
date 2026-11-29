@@ -1,0 +1,19 @@
+# DeskShare — Git Ignore Rules
+
+# Active config (contains DB credentials — never commit this)
+includes/config.php
+
+# User-uploaded files (keep directory structure via .gitkeep)
+uploads/spaces/*
+uploads/avatars/*
+!uploads/spaces/.gitkeep
+!uploads/avatars/.gitkeep
+
+# Logs
+*.log
+
+# macOS metadata
+.DS_Store
+
+# Windows thumbnail cache
+Thumbs.db

@@ -344,3 +344,239 @@ document.addEventListener('DOMContentLoaded', () => {
     initBookingModal();
     initCancelButtons();
 });
+
+
+/* ── Campus AI Assistant ─────────────────────────────────────────── */
+function initCampusAssistant() {
+    var baseUrl = window.DESKSHARE_BASE_URL || '';
+    var apiUrl  = baseUrl + '/api/assistant_chat.php';
+
+    var pageContainer = document.getElementById('assistantPageMessages');
+    var widgetPanel   = document.getElementById('aiWidgetPanel');
+    var widgetToggle  = document.getElementById('aiWidgetToggleBtn');
+
+    if (!pageContainer && !widgetPanel) return;
+
+    function getCsrfToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function formatAssistantText(raw) {
+        var safe = escapeHtml(raw);
+        // Bold **text**
+        safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        // Inline `code`
+        safe = safe.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-200/70 text-slate-800 text-xs font-mono">$1</code>');
+        // Line breaks
+        safe = safe.replace(/\n/g, '<br>');
+        return safe;
+    }
+
+    function renderMessages(container, history) {
+        if (!container) return;
+        if (!history || history.length === 0) {
+            container.innerHTML =
+                '<div class="flex items-start gap-2.5">' +
+                    '<div class="w-7 h-7 rounded-full bg-teal-700 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">AI</div>' +
+                    '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-slate-700 text-sm shadow-xs max-w-[85%]">' +
+                        'Hi! I am <strong>Campus AI</strong>. Ask me anything about your university life — exam routines, CGPA &amp; retakes, thesis/FYP, coding assignments, faculty emails, stress, or DeskShare study spaces.' +
+                    '</div>' +
+                '</div>';
+            return;
+        }
+
+        container.innerHTML = history.map(function (item) {
+            var isUser = item.role === 'user';
+            if (isUser) {
+                return '<div class="flex justify-end">' +
+                    '<div class="bg-teal-700 text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm shadow-xs max-w-[85%]">' +
+                        escapeHtml(item.content) +
+                    '</div>' +
+                '</div>';
+            }
+            return '<div class="flex items-start gap-2.5">' +
+                '<div class="w-7 h-7 rounded-full bg-teal-700 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">AI</div>' +
+                '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-slate-700 text-sm shadow-xs max-w-[85%] leading-relaxed">' +
+                    formatAssistantText(item.content) +
+                '</div>' +
+            '</div>';
+        }).join('');
+
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function renderSuggestions(container, suggestions, onSelect) {
+        if (!container) return;
+        if (!suggestions || suggestions.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+        container.innerHTML = suggestions.map(function (s) {
+            return '<button type="button" class="ai-suggestion-chip text-xs px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 transition-colors text-left">' +
+                escapeHtml(s) +
+            '</button>';
+        }).join('');
+
+        container.querySelectorAll('.ai-suggestion-chip').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                onSelect(btn.textContent);
+            });
+        });
+    }
+
+    function appendTyping(container) {
+        if (!container) return;
+        var el = document.createElement('div');
+        el.className = 'ai-typing-indicator flex items-start gap-2.5';
+        el.innerHTML = '<div class="w-7 h-7 rounded-full bg-teal-700 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">AI</div>' +
+            '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-slate-500 text-xs italic shadow-xs">Thinking...</div>';
+        container.appendChild(el);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function syncAll(history, suggestions) {
+        renderMessages(pageContainer, history);
+        renderMessages(document.getElementById('aiWidgetMessages'), history);
+        renderSuggestions(document.getElementById('assistantPageSuggestions'), suggestions, function (txt) {
+            sendChat(txt);
+        });
+        renderSuggestions(document.getElementById('aiWidgetSuggestions'), suggestions, function (txt) {
+            sendChat(txt);
+        });
+    }
+
+    function loadHistory() {
+        fetch(apiUrl, { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data && data.ok) {
+                    syncAll(data.history || [], data.suggestions || []);
+                }
+            })
+            .catch(function () {});
+    }
+
+    var isSending = false;
+    function sendChat(message) {
+        var trimmed = (message || '').trim();
+        if (!trimmed || isSending) return;
+        isSending = true;
+
+        appendTyping(pageContainer);
+        appendTyping(document.getElementById('aiWidgetMessages'));
+
+        fetch(apiUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            },
+            body: JSON.stringify({ action: 'send', message: trimmed })
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            isSending = false;
+            if (data && data.ok) {
+                syncAll(data.history || [], data.suggestions || []);
+            } else {
+                loadHistory();
+            }
+        })
+        .catch(function () {
+            isSending = false;
+            loadHistory();
+        });
+    }
+
+    function clearChat() {
+        fetch(apiUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            },
+            body: JSON.stringify({ action: 'clear' })
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data && data.ok) {
+                syncAll([], data.suggestions || []);
+            }
+        })
+        .catch(function () {});
+    }
+
+    // Dedicated page bindings
+    var pageForm  = document.getElementById('assistantPageForm');
+    var pageInput = document.getElementById('assistantPageInput');
+    if (pageForm && pageInput) {
+        pageForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var val = pageInput.value;
+            pageInput.value = '';
+            sendChat(val);
+        });
+        pageInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                pageForm.dispatchEvent(new Event('submit'));
+            }
+        });
+    }
+    var pageClear = document.getElementById('assistantPageClearBtn');
+    if (pageClear) {
+        pageClear.addEventListener('click', clearChat);
+    }
+    document.querySelectorAll('.ai-topic-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            sendChat(btn.getAttribute('data-ai-prompt'));
+        });
+    });
+
+    // Floating widget bindings
+    if (widgetToggle && widgetPanel) {
+        widgetToggle.addEventListener('click', function () {
+            widgetPanel.classList.toggle('hidden');
+            if (!widgetPanel.classList.contains('hidden')) {
+                var inp = document.getElementById('aiWidgetInput');
+                if (inp) inp.focus();
+            }
+        });
+    }
+    var widgetClose = document.getElementById('aiWidgetCloseBtn');
+    if (widgetClose && widgetPanel) {
+        widgetClose.addEventListener('click', function () {
+            widgetPanel.classList.add('hidden');
+        });
+    }
+    var widgetClear = document.getElementById('aiWidgetClearBtn');
+    if (widgetClear) {
+        widgetClear.addEventListener('click', clearChat);
+    }
+    var widgetForm  = document.getElementById('aiWidgetForm');
+    var widgetInput = document.getElementById('aiWidgetInput');
+    if (widgetForm && widgetInput) {
+        widgetForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var val = widgetInput.value;
+            widgetInput.value = '';
+            sendChat(val);
+        });
+    }
+
+    loadHistory();
+}
+
+document.addEventListener('DOMContentLoaded', initCampusAssistant);

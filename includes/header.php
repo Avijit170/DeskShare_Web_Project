@@ -17,6 +17,7 @@ $navItems = [
     'index.php'     => 'Home',
     'spaces.php'    => 'Spaces',
     'dashboard.php' => 'Dashboard',
+    'assistant.php' => 'AI Assistant',
 ];
 ?>
 <!DOCTYPE html>

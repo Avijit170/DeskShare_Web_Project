@@ -44,3 +44,10 @@ define('UPLOAD_MAX_SIZE',    2 * 1024 * 1024);
 
 // Accepted MIME types for space/avatar image uploads.
 define('ALLOWED_MIME_TYPES', ['image/jpeg', 'image/png']);
+
+// ----- Optional External AI Assistant (Campus AI) -----
+// Leave AI_API_KEY empty to use the built-in offline university assistant.
+// Supported providers: 'gemini' or 'openai'.
+define('AI_PROVIDER', 'gemini');
+define('AI_API_KEY',  '');
+define('AI_MODEL',    '');

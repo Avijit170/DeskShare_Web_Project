@@ -81,6 +81,42 @@ CREATE TABLE IF NOT EXISTS reviews (
     CONSTRAINT fk_rev_space FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- Table: classrooms
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS classrooms (
+    id          INT           AUTO_INCREMENT PRIMARY KEY,
+    room_number VARCHAR(50)   NOT NULL UNIQUE,
+    building    VARCHAR(100)  NOT NULL DEFAULT 'Main Building',
+    floor       VARCHAR(30)   DEFAULT NULL,
+    capacity    INT           NOT NULL DEFAULT 40,
+    room_type   ENUM('lecture','lab','seminar') NOT NULL DEFAULT 'lecture',
+    facilities  TEXT          DEFAULT NULL,
+    status      ENUM('active','maintenance') NOT NULL DEFAULT 'active',
+    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- Table: class_routines
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS class_routines (
+    id              INT          AUTO_INCREMENT PRIMARY KEY,
+    classroom_id    INT          NOT NULL,
+    day_of_week     ENUM('Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday') NOT NULL,
+    start_time      TIME         NOT NULL,
+    end_time        TIME         NOT NULL,
+    department      VARCHAR(100) NOT NULL,
+    batch           VARCHAR(60)  NOT NULL,
+    course_code     VARCHAR(40)  NOT NULL,
+    course_title    VARCHAR(150) NOT NULL,
+    instructor_name VARCHAR(120) NOT NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    INDEX idx_routine_lookup (classroom_id, day_of_week, start_time, end_time),
+    INDEX idx_dept_batch (department, batch),
+    CONSTRAINT fk_cr_classroom FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- SEED DATA
 -- ============================================================

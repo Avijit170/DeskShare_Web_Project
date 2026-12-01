@@ -48,6 +48,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // CSRF check
     if (!hash_equals($csrfToken, $_POST['csrf_token'] ?? '')) {
         $errors['general'] = 'Invalid form submission. Please try again.';
+    } elseif (!empty($_POST['demo_role']) && in_array($_POST['demo_role'], ['student', 'admin'], true)) {
+        $demoAccounts = [
+            'student' => [
+                'name'  => 'Ayesha Siddiqua',
+                'email' => 'ayesha@student.metrouni.edu.bd',
+                'pass'  => 'Student@1234',
+                'role'  => 'student',
+            ],
+            'admin' => [
+                'name'  => 'Dr. Rahman (Admin)',
+                'email' => 'admin@metrouni.edu.bd',
+                'pass'  => 'Admin@1234',
+                'role'  => 'admin',
+            ],
+        ];
+        $demo = $demoAccounts[$_POST['demo_role']];
+
+        // Ensure demo user exists in database
+        $userModel = new User();
+        if (!$userModel->findByEmail($demo['email'])) {
+            $pdo = Database::getInstance();
+            $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)");
+            $stmt->execute([
+                $demo['name'],
+                $demo['email'],
+                password_hash($demo['pass'], PASSWORD_DEFAULT),
+                $demo['role'],
+            ]);
+        }
+
+        if (Auth::login($demo['email'], $demo['pass'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            header('Location: ' . BASE_URL . $redirect);
+            exit;
+        } else {
+            $errors['general'] = 'Demo login failed. Please check database seed users.';
+        }
     } else {
         $email    = trim($_POST['email']    ?? '');
         $password = $_POST['password']      ?? '';
@@ -199,20 +236,26 @@ $pageTitle = 'Sign In';
                 Demo Accounts (1-Click Sign In)
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button type="button"
-                        onclick="fillDemoLogin('ayesha@student.metrouni.edu.bd', 'Student@1234')"
-                        class="flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 transition-colors text-left">
-                    <span class="text-xs font-bold text-teal-700">Student Demo</span>
-                    <span class="text-[11px] text-slate-500 truncate w-full">ayesha@student.metrouni.edu.bd</span>
-                    <span class="text-[10px] text-slate-400">Pass: Student@1234</span>
-                </button>
-                <button type="button"
-                        onclick="fillDemoLogin('admin@metrouni.edu.bd', 'Admin@1234')"
-                        class="flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-amber-600 hover:bg-amber-50/40 transition-colors text-left">
-                    <span class="text-xs font-bold text-amber-700">Admin Demo</span>
-                    <span class="text-[11px] text-slate-500 truncate w-full">admin@metrouni.edu.bd</span>
-                    <span class="text-[10px] text-slate-400">Pass: Admin@1234</span>
-                </button>
+                <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="demo_role" value="student">
+                    <button type="submit"
+                            class="w-full flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 transition-colors text-left">
+                        <span class="text-xs font-bold text-teal-700">Student Demo</span>
+                        <span class="text-[11px] text-slate-500 truncate w-full">ayesha@student.metrouni.edu.bd</span>
+                        <span class="text-[10px] text-slate-400">Pass: Student@1234</span>
+                    </button>
+                </form>
+                <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="demo_role" value="admin">
+                    <button type="submit"
+                            class="w-full flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-amber-600 hover:bg-amber-50/40 transition-colors text-left">
+                        <span class="text-xs font-bold text-amber-700">Admin Demo</span>
+                        <span class="text-[11px] text-slate-500 truncate w-full">admin@metrouni.edu.bd</span>
+                        <span class="text-[10px] text-slate-400">Pass: Admin@1234</span>
+                    </button>
+                </form>
             </div>
         </div>
 
@@ -225,11 +268,6 @@ $pageTitle = 'Sign In';
 </div>
 
 <script>
-function fillDemoLogin(email, password) {
-    document.getElementById('email').value = email;
-    document.getElementById('password').value = password;
-    document.getElementById('loginForm').requestSubmit();
-}
 function togglePwd() {
     var input = document.getElementById('password');
     var icon  = document.getElementById('eyeIcon');

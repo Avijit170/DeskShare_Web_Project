@@ -239,4 +239,148 @@ class ClassroomRoutine {
         $stmt = $this->db->prepare("DELETE FROM classrooms WHERE id = ?");
         return $stmt->execute([$id]);
     }
+
+    // ── Departmental Routine CRUD & Conflict Check ────────────────────────────
+
+    /**
+     * Check if a classroom already has a scheduled class overlapping [start_time, end_time) on day_of_week.
+     *
+     * @return array|null The conflicting routine row, or null if free.
+     */
+    public function findConflict(int $classroomId, string $dayOfWeek, string $startTime, string $endTime, ?int $excludeId = null): ?array {
+        $sql = "SELECT cr.*, c.room_number
+                FROM class_routines cr
+                JOIN classrooms c ON c.id = cr.classroom_id
+                WHERE cr.classroom_id = ?
+                  AND cr.day_of_week = ?
+                  AND cr.start_time < ?
+                  AND cr.end_time > ?";
+        $params = [$classroomId, $dayOfWeek, $endTime, $startTime];
+
+        if ($excludeId !== null) {
+            $sql .= " AND cr.id != ?";
+            $params[] = $excludeId;
+        }
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function createRoutine(array $data): int {
+        $classroomId = (int) ($data['classroom_id'] ?? 0);
+        $dayOfWeek   = (string) ($data['day_of_week'] ?? '');
+        $startTime   = $this->normalizeTime((string) ($data['start_time'] ?? ''));
+        $endTime     = $this->normalizeTime((string) ($data['end_time'] ?? ''));
+        $department  = trim((string) ($data['department'] ?? ''));
+        $batch       = trim((string) ($data['batch'] ?? ''));
+        $courseCode  = trim((string) ($data['course_code'] ?? ''));
+        $courseTitle = trim((string) ($data['course_title'] ?? ''));
+        $instructor  = trim((string) ($data['instructor_name'] ?? ''));
+
+        if ($classroomId < 1 || !$this->getClassroomById($classroomId)) {
+            throw new InvalidArgumentException('Please select a valid classroom.');
+        }
+        if (!in_array($dayOfWeek, self::DAYS, true)) {
+            throw new InvalidArgumentException('Please select a valid day of the week.');
+        }
+        if ($startTime === '' || $endTime === '' || $startTime >= $endTime) {
+            throw new InvalidArgumentException('End time must be later than start time.');
+        }
+        if ($department === '' || $batch === '' || $courseCode === '' || $courseTitle === '' || $instructor === '') {
+            throw new InvalidArgumentException('Department, batch, course code, course title, and instructor are required.');
+        }
+
+        $conflict = $this->findConflict($classroomId, $dayOfWeek, $startTime, $endTime);
+        if ($conflict) {
+            $s = substr($conflict['start_time'], 0, 5);
+            $e = substr($conflict['end_time'], 0, 5);
+            throw new RuntimeException(
+                "Room conflict: {$conflict['room_number']} already has {$conflict['course_code']} ({$conflict['department']} - {$conflict['batch']}) from {$s} to {$e} on {$dayOfWeek}."
+            );
+        }
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO class_routines
+             (classroom_id, day_of_week, start_time, end_time, department, batch, course_code, course_title, instructor_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([
+            $classroomId,
+            $dayOfWeek,
+            $startTime,
+            $endTime,
+            $department,
+            $batch,
+            $courseCode,
+            $courseTitle,
+            $instructor,
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function deleteRoutine(int $id): bool {
+        $stmt = $this->db->prepare("DELETE FROM class_routines WHERE id = ?");
+        return $stmt->execute([$id]);
+    }
+
+    public function getRoutines(array $filters = []): array {
+        $sql = "SELECT cr.*, c.room_number, c.building, c.floor, c.room_type
+                FROM class_routines cr
+                JOIN classrooms c ON c.id = cr.classroom_id
+                WHERE 1=1";
+        $params = [];
+
+        if (!empty($filters['classroom_id'])) {
+            $sql .= " AND cr.classroom_id = ?";
+            $params[] = (int) $filters['classroom_id'];
+        }
+        if (!empty($filters['day_of_week']) && in_array($filters['day_of_week'], self::DAYS, true)) {
+            $sql .= " AND cr.day_of_week = ?";
+            $params[] = $filters['day_of_week'];
+        }
+        if (!empty($filters['department'])) {
+            $sql .= " AND cr.department = ?";
+            $params[] = trim((string) $filters['department']);
+        }
+        if (!empty($filters['batch'])) {
+            $sql .= " AND cr.batch = ?";
+            $params[] = trim((string) $filters['batch']);
+        }
+        if (!empty($filters['search'])) {
+            $like = '%' . trim((string) $filters['search']) . '%';
+            $sql .= " AND (c.room_number LIKE ? OR cr.course_code LIKE ? OR cr.course_title LIKE ? OR cr.instructor_name LIKE ? OR cr.department LIKE ? OR cr.batch LIKE ?)";
+            array_push($params, $like, $like, $like, $like, $like, $like);
+        }
+
+        $sql .= " ORDER BY cr.day_of_week ASC, cr.start_time ASC, c.room_number ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getDistinctDepartments(): array {
+        return $this->db->query("SELECT DISTINCT department FROM class_routines ORDER BY department ASC")
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    public function getDistinctBatches(): array {
+        return $this->db->query("SELECT DISTINCT batch FROM class_routines ORDER BY batch ASC")
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    private function normalizeTime(string $timeStr): string {
+        $t = trim($timeStr);
+        if (preg_match('/^\d{2}:\d{2}$/', $t)) {
+            return $t . ':00';
+        }
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $t)) {
+            return $t;
+        }
+        return '';
+    }
 }

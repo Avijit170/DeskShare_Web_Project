@@ -1,0 +1,242 @@
+<?php
+/**
+ * ClassroomRoutine — Manages university classrooms, departmental class routines,
+ * and live room availability / occupancy lookup for students.
+ */
+class ClassroomRoutine {
+
+    private PDO $db;
+    private static bool $schemaChecked = false;
+
+    public const DAYS = [
+        'Sunday',
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+    ];
+
+    public function __construct() {
+        $this->db = Database::getInstance()->getConnection();
+        $this->ensureSchema();
+    }
+
+    /**
+     * Ensure classrooms and class_routines tables exist (auto-migrates existing DBs)
+     * and seed sample university classrooms & departmental routines on first run.
+     */
+    public function ensureSchema(): void {
+        if (self::$schemaChecked) {
+            return;
+        }
+        self::$schemaChecked = true;
+
+        $driver = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME);
+
+        if ($driver === 'sqlite') {
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS classrooms (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    room_number TEXT NOT NULL UNIQUE,
+                    building TEXT NOT NULL DEFAULT 'Main Building',
+                    floor TEXT DEFAULT NULL,
+                    capacity INTEGER NOT NULL DEFAULT 40,
+                    room_type TEXT NOT NULL DEFAULT 'lecture',
+                    facilities TEXT DEFAULT NULL,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS class_routines (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    classroom_id INTEGER NOT NULL,
+                    day_of_week TEXT NOT NULL,
+                    start_time TEXT NOT NULL,
+                    end_time TEXT NOT NULL,
+                    department TEXT NOT NULL,
+                    batch TEXT NOT NULL,
+                    course_code TEXT NOT NULL,
+                    course_title TEXT NOT NULL,
+                    instructor_name TEXT NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
+                )
+            ");
+        } else {
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS classrooms (
+                    id          INT           AUTO_INCREMENT PRIMARY KEY,
+                    room_number VARCHAR(50)   NOT NULL UNIQUE,
+                    building    VARCHAR(100)  NOT NULL DEFAULT 'Main Building',
+                    floor       VARCHAR(30)   DEFAULT NULL,
+                    capacity    INT           NOT NULL DEFAULT 40,
+                    room_type   ENUM('lecture','lab','seminar') NOT NULL DEFAULT 'lecture',
+                    facilities  TEXT          DEFAULT NULL,
+                    status      ENUM('active','maintenance') NOT NULL DEFAULT 'active',
+                    created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS class_routines (
+                    id              INT          AUTO_INCREMENT PRIMARY KEY,
+                    classroom_id    INT          NOT NULL,
+                    day_of_week     ENUM('Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday') NOT NULL,
+                    start_time      TIME         NOT NULL,
+                    end_time        TIME         NOT NULL,
+                    department      VARCHAR(100) NOT NULL,
+                    batch           VARCHAR(60)  NOT NULL,
+                    course_code     VARCHAR(40)  NOT NULL,
+                    course_title    VARCHAR(150) NOT NULL,
+                    instructor_name VARCHAR(120) NOT NULL,
+                    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_routine_lookup (classroom_id, day_of_week, start_time, end_time),
+                    INDEX idx_dept_batch (department, batch),
+                    CONSTRAINT fk_cr_classroom FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        }
+
+        // Seed sample classrooms & routines if empty
+        $count = (int) $this->db->query("SELECT COUNT(*) FROM classrooms")->fetchColumn();
+        if ($count === 0) {
+            $this->seedDefaults();
+        }
+    }
+
+    /**
+     * Seed realistic university classrooms and departmental routines.
+     */
+    private function seedDefaults(): void {
+        $rooms = [
+            ['Room 301',  'Academic Building', '3rd Floor', 45, 'lecture', 'Projector, AC, Whiteboard'],
+            ['Room 302',  'Academic Building', '3rd Floor', 45, 'lecture', 'Projector, AC, Whiteboard'],
+            ['SWE Lab 1', 'Engineering Wing',  '2nd Floor', 36, 'lab',     '36 Desktops, Smart Board, AC'],
+            ['CSE Lab 2', 'Engineering Wing',  '2nd Floor', 40, 'lab',     '40 Desktops, Projector, AC'],
+            ['Gallery 401', 'Academic Building', '4th Floor', 80, 'seminar', 'Sound System, Dual Projector, AC'],
+        ];
+
+        $roomIds = [];
+        $insRoom = $this->db->prepare(
+            "INSERT INTO classrooms (room_number, building, floor, capacity, room_type, facilities, status)
+             VALUES (?, ?, ?, ?, ?, ?, 'active')"
+        );
+        foreach ($rooms as $r) {
+            $insRoom->execute($r);
+            $roomIds[$r[0]] = (int) $this->db->lastInsertId();
+        }
+
+        $routines = [
+            [$roomIds['Room 301'],    'Sunday',    '09:00:00', '10:30:00', 'SWE', 'Batch 33', 'SWE 311', 'Software Architecture & Design', 'Dr. Rahman'],
+            [$roomIds['Room 301'],    'Sunday',    '11:00:00', '12:30:00', 'SWE', 'Batch 34', 'SWE 215', 'Object Oriented Programming',   'Ms. Nusrat Jahan'],
+            [$roomIds['SWE Lab 1'],   'Sunday',    '14:00:00', '16:00:00', 'SWE', 'Batch 33', 'SWE 312', 'Web Engineering Lab',            'Mr. Tanvir Ahmed'],
+            [$roomIds['Room 302'],    'Monday',    '09:00:00', '10:30:00', 'CSE', 'Batch 58', 'CSE 301', 'Database Management Systems',    'Mr. Karim Uddin'],
+            [$roomIds['CSE Lab 2'],   'Monday',    '11:00:00', '13:00:00', 'CSE', 'Batch 59', 'CSE 204', 'Data Structures Lab',            'Ms. Farhana Islam'],
+            [$roomIds['Gallery 401'], 'Tuesday',   '10:00:00', '11:30:00', 'BBA', 'Batch 44', 'BBA 201', 'Principles of Management',       'Dr. Mahbub Alam'],
+            [$roomIds['Room 301'],    'Wednesday', '09:30:00', '11:00:00', 'SWE', 'Batch 35', 'SWE 121', 'Structured Programming',         'Mr. Tanvir Ahmed'],
+            [$roomIds['SWE Lab 1'],   'Thursday',  '11:00:00', '13:00:00', 'SWE', 'Batch 33', 'SWE 324', 'Software Testing & QA Lab',      'Dr. Rahman'],
+        ];
+
+        $insRoutine = $this->db->prepare(
+            "INSERT INTO class_routines
+             (classroom_id, day_of_week, start_time, end_time, department, batch, course_code, course_title, instructor_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        foreach ($routines as $rt) {
+            $insRoutine->execute($rt);
+        }
+    }
+
+    // ── Classroom CRUD ────────────────────────────────────────────────────────
+
+    public function getAllClassrooms(bool $activeOnly = false): array {
+        $sql = "SELECT * FROM classrooms";
+        if ($activeOnly) {
+            $sql .= " WHERE status = 'active'";
+        }
+        $sql .= " ORDER BY room_number ASC";
+        return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getClassroomById(int $id): ?array {
+        $stmt = $this->db->prepare("SELECT * FROM classrooms WHERE id = ?");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function createClassroom(array $data): int {
+        $roomNumber = trim((string) ($data['room_number'] ?? ''));
+        if ($roomNumber === '') {
+            throw new InvalidArgumentException('Room number / name is required.');
+        }
+
+        $dup = $this->db->prepare("SELECT id FROM classrooms WHERE room_number = ?");
+        $dup->execute([$roomNumber]);
+        if ($dup->fetch()) {
+            throw new RuntimeException("Classroom '{$roomNumber}' already exists.");
+        }
+
+        $roomType = in_array($data['room_type'] ?? '', ['lecture', 'lab', 'seminar'], true)
+            ? $data['room_type'] : 'lecture';
+        $status = in_array($data['status'] ?? '', ['active', 'maintenance'], true)
+            ? $data['status'] : 'active';
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO classrooms (room_number, building, floor, capacity, room_type, facilities, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([
+            $roomNumber,
+            trim((string) ($data['building'] ?? 'Main Building')) ?: 'Main Building',
+            ($f = trim((string) ($data['floor'] ?? ''))) !== '' ? $f : null,
+            max(1, (int) ($data['capacity'] ?? 40)),
+            $roomType,
+            ($fac = trim((string) ($data['facilities'] ?? ''))) !== '' ? $fac : null,
+            $status,
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    public function updateClassroom(int $id, array $data): bool {
+        $roomNumber = trim((string) ($data['room_number'] ?? ''));
+        if ($roomNumber === '') {
+            throw new InvalidArgumentException('Room number / name is required.');
+        }
+
+        $dup = $this->db->prepare("SELECT id FROM classrooms WHERE room_number = ? AND id != ?");
+        $dup->execute([$roomNumber, $id]);
+        if ($dup->fetch()) {
+            throw new RuntimeException("Another classroom with '{$roomNumber}' already exists.");
+        }
+
+        $roomType = in_array($data['room_type'] ?? '', ['lecture', 'lab', 'seminar'], true)
+            ? $data['room_type'] : 'lecture';
+        $status = in_array($data['status'] ?? '', ['active', 'maintenance'], true)
+            ? $data['status'] : 'active';
+
+        $stmt = $this->db->prepare(
+            "UPDATE classrooms
+             SET room_number = ?, building = ?, floor = ?, capacity = ?, room_type = ?, facilities = ?, status = ?
+             WHERE id = ?"
+        );
+        return $stmt->execute([
+            $roomNumber,
+            trim((string) ($data['building'] ?? 'Main Building')) ?: 'Main Building',
+            ($f = trim((string) ($data['floor'] ?? ''))) !== '' ? $f : null,
+            max(1, (int) ($data['capacity'] ?? 40)),
+            $roomType,
+            ($fac = trim((string) ($data['facilities'] ?? ''))) !== '' ? $fac : null,
+            $status,
+            $id,
+        ]);
+    }
+
+    public function deleteClassroom(int $id): bool {
+        $stmt = $this->db->prepare("DELETE FROM classrooms WHERE id = ?");
+        return $stmt->execute([$id]);
+    }
+}

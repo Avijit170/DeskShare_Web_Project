@@ -373,6 +373,100 @@ class ClassroomRoutine {
             ->fetchAll(PDO::FETCH_COLUMN);
     }
 
+    // ── Student Live Room Availability & Schedule Checkout ────────────────────
+
+    /**
+     * Get live status (free vs occupied + current/next class + full day schedule)
+     * for all active classrooms at a given day and time.
+     */
+    public function getClassroomLiveStatus(string $dayOfWeek, string $timeStr, array $filters = []): array {
+        $day  = in_array($dayOfWeek, self::DAYS, true) ? $dayOfWeek : date('l');
+        $time = $this->normalizeTime($timeStr);
+        if ($time === '') {
+            $time = date('H:i:00');
+        }
+
+        $sql = "SELECT * FROM classrooms WHERE status = 'active'";
+        $params = [];
+
+        if (!empty($filters['room_type']) && in_array($filters['room_type'], ['lecture', 'lab', 'seminar'], true)) {
+            $sql .= " AND room_type = ?";
+            $params[] = $filters['room_type'];
+        }
+        if (!empty($filters['search'])) {
+            $like = '%' . trim((string) $filters['search']) . '%';
+            $sql .= " AND (room_number LIKE ? OR building LIKE ? OR facilities LIKE ?)";
+            array_push($params, $like, $like, $like);
+        }
+        $sql .= " ORDER BY room_number ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Fetch all routines for this day in one query
+        $rStmt = $this->db->prepare(
+            "SELECT * FROM class_routines WHERE day_of_week = ? ORDER BY start_time ASC"
+        );
+        $rStmt->execute([$day]);
+        $dayRoutines = $rStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $byRoom = [];
+        foreach ($dayRoutines as $rt) {
+            $byRoom[(int) $rt['classroom_id']][] = $rt;
+        }
+
+        $result = [];
+        foreach ($rooms as $room) {
+            $rid      = (int) $room['id'];
+            $schedule = $byRoom[$rid] ?? [];
+            $current  = null;
+            $next     = null;
+
+            foreach ($schedule as $slot) {
+                if ($slot['start_time'] <= $time && $slot['end_time'] > $time) {
+                    $current = $slot;
+                } elseif ($slot['start_time'] > $time && $next === null) {
+                    $next = $slot;
+                }
+            }
+
+            $isFree = ($current === null);
+
+            // Optional filter: free_only / occupied_only
+            if (($filters['availability'] ?? '') === 'free' && !$isFree) {
+                continue;
+            }
+            if (($filters['availability'] ?? '') === 'occupied' && $isFree) {
+                continue;
+            }
+
+            // Optional filter: department or batch (matches current class or any class in room today)
+            if (!empty($filters['department'])) {
+                $dept = trim((string) $filters['department']);
+                $hasDept = array_filter($schedule, fn($s) => strcasecmp($s['department'], $dept) === 0);
+                if (empty($hasDept)) {
+                    continue;
+                }
+            }
+            if (!empty($filters['batch'])) {
+                $batch = trim((string) $filters['batch']);
+                $hasBatch = array_filter($schedule, fn($s) => strcasecmp($s['batch'], $batch) === 0);
+                if (empty($hasBatch)) {
+                    continue;
+                }
+            }
+
+            $room['is_free']       = $isFree;
+            $room['current_class'] = $current;
+            $room['next_class']    = $next;
+            $room['day_schedule']  = $schedule;
+            $result[] = $room;
+        }
+
+        return $result;
+    }
+
     private function normalizeTime(string $timeStr): string {
         $t = trim($timeStr);
         if (preg_match('/^\d{2}:\d{2}$/', $t)) {

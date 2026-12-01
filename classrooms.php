@@ -288,6 +288,57 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+
+    <!-- Department & Batch Weekly Routine Table (shown when dept or batch is selected) -->
+    <?php if (!empty($filters['department']) || !empty($filters['batch'])): ?>
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-xs p-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">
+                Weekly Routine
+                <?= !empty($filters['department']) ? '— ' . htmlspecialchars($filters['department'], ENT_QUOTES, 'UTF-8') : '' ?>
+                <?= !empty($filters['batch']) ? ' (' . htmlspecialchars($filters['batch'], ENT_QUOTES, 'UTF-8') . ')' : '' ?>
+            </h2>
+            <p class="text-xs text-slate-500 mb-4">All scheduled classes matching your selected department/batch across the week.</p>
+
+            <?php if (empty($deptBatchRoutines)): ?>
+                <p class="text-sm text-slate-500">No classes found for this selection.</p>
+            <?php else: ?>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Day</th>
+                                <th>Time</th>
+                                <th>Room</th>
+                                <th>Dept &amp; Batch</th>
+                                <th>Course</th>
+                                <th>Instructor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($deptBatchRoutines as $rt): ?>
+                            <tr>
+                                <td class="font-semibold text-slate-800"><?= htmlspecialchars($rt['day_of_week'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td class="text-xs text-slate-600 whitespace-nowrap">
+                                    <?= date('g:i A', strtotime($rt['start_time'])) ?> &ndash; <?= date('g:i A', strtotime($rt['end_time'])) ?>
+                                </td>
+                                <td class="font-semibold text-teal-700"><?= htmlspecialchars($rt['room_number'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td>
+                                    <span class="chip chip-teal"><?= htmlspecialchars($rt['department'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="chip ml-1"><?= htmlspecialchars($rt['batch'], ENT_QUOTES, 'UTF-8') ?></span>
+                                </td>
+                                <td>
+                                    <div class="font-semibold text-slate-800 text-sm"><?= htmlspecialchars($rt['course_code'], ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="text-xs text-slate-500"><?= htmlspecialchars($rt['course_title'], ENT_QUOTES, 'UTF-8') ?></div>
+                                </td>
+                                <td class="text-sm text-slate-700"><?= htmlspecialchars($rt['instructor_name'], ENT_QUOTES, 'UTF-8') ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </section>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

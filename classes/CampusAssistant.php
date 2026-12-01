@@ -89,7 +89,7 @@ class CampusAssistant {
         $spaceLines = "No live space data available.";
         if (!empty($spacesContext)) {
             $names = array_map(static function ($s) {
-                return "{$s['name']} ({$s['category']}, capacity {$s['capacity']}, {$s['location']})";
+                return "{$s['name']} ({$s['type']}, capacity {$s['capacity']})";
             }, array_slice($spacesContext, 0, 6));
             $spaceLines = implode('; ', $names);
         }
@@ -112,9 +112,9 @@ class CampusAssistant {
             if (!class_exists('Database')) {
                 return [];
             }
-            $pdo = Database::getInstance()->getConnection();
+            $pdo = Database::getInstance();
             $stmt = $pdo->query(
-                "SELECT id, name, category, capacity, location FROM spaces WHERE is_active = 1 ORDER BY name ASC LIMIT 8"
+                "SELECT id, name, type, capacity, equipment FROM spaces WHERE status = 'active' ORDER BY name ASC LIMIT 8"
             );
             return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
         } catch (Throwable $e) {
@@ -251,7 +251,8 @@ class CampusAssistant {
             if (!empty($spacesContext)) {
                 $spaceHint = "\n**Available spaces on DeskShare right now:**\n";
                 foreach (array_slice($spacesContext, 0, 4) as $sp) {
-                    $spaceHint .= "- **{$sp['name']}** ({$sp['category']}, {$sp['capacity']} seats — {$sp['location']})\n";
+                    $equip = !empty($sp['equipment']) ? " — {$sp['equipment']}" : '';
+                    $spaceHint .= "- **{$sp['name']}** ({$sp['type']}, {$sp['capacity']} seats{$equip})\n";
                 }
             }
             return "Here is how to pick and book the best campus study space on **DeskShare**:\n\n"

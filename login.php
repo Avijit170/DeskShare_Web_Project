@@ -192,6 +192,30 @@ $pageTitle = 'Sign In';
 
         <hr class="divider my-5">
 
+        <!-- Quick Demo Accounts -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 mb-5">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
+                <i data-lucide="key-round" class="w-3.5 h-3.5 text-teal-700"></i>
+                Demo Accounts (1-Click Sign In)
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button"
+                        onclick="fillDemoLogin('ayesha@student.metrouni.edu.bd', 'Student@1234')"
+                        class="flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-teal-600 hover:bg-teal-50/40 transition-colors text-left">
+                    <span class="text-xs font-bold text-teal-700">Student Demo</span>
+                    <span class="text-[11px] text-slate-500 truncate w-full">ayesha@student.metrouni.edu.bd</span>
+                    <span class="text-[10px] text-slate-400">Pass: Student@1234</span>
+                </button>
+                <button type="button"
+                        onclick="fillDemoLogin('admin@metrouni.edu.bd', 'Admin@1234')"
+                        class="flex flex-col items-start p-2.5 rounded-lg bg-white border border-slate-200 hover:border-amber-600 hover:bg-amber-50/40 transition-colors text-left">
+                    <span class="text-xs font-bold text-amber-700">Admin Demo</span>
+                    <span class="text-[11px] text-slate-500 truncate w-full">admin@metrouni.edu.bd</span>
+                    <span class="text-[10px] text-slate-400">Pass: Admin@1234</span>
+                </button>
+            </div>
+        </div>
+
         <p class="text-sm text-center text-slate-600">
             Don't have an account?
             <a href="<?php echo BASE_URL; ?>/signup.php"
@@ -201,6 +225,11 @@ $pageTitle = 'Sign In';
 </div>
 
 <script>
+function fillDemoLogin(email, password) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = password;
+    document.getElementById('loginForm').requestSubmit();
+}
 function togglePwd() {
     var input = document.getElementById('password');
     var icon  = document.getElementById('eyeIcon');

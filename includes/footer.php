@@ -22,6 +22,9 @@
                 <a href="<?php echo BASE_URL; ?>/spaces.php"
                    class="hover:text-teal-700 transition-colors">Browse Spaces</a>
                 <span>&bull;</span>
+                <a href="<?php echo BASE_URL; ?>/classrooms.php"
+                   class="hover:text-teal-700 transition-colors">Classrooms</a>
+                <span>&bull;</span>
                 <a href="<?php echo BASE_URL; ?>/assistant.php"
                    class="hover:text-teal-700 transition-colors">AI Assistant</a>
                 <span>&bull;</span>

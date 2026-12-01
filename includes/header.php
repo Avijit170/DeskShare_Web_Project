@@ -14,10 +14,11 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
 // Nav items
 $navItems = [
-    'index.php'     => 'Home',
-    'spaces.php'    => 'Spaces',
-    'dashboard.php' => 'Dashboard',
-    'assistant.php' => 'AI Assistant',
+    'index.php'      => 'Home',
+    'spaces.php'     => 'Spaces',
+    'classrooms.php' => 'Classrooms',
+    'dashboard.php'  => 'Dashboard',
+    'assistant.php'  => 'AI Assistant',
 ];
 ?>
 <!DOCTYPE html>
@@ -116,6 +117,11 @@ $navItems = [
                                    class="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
                                     <i data-lucide="shield" class="w-4 h-4 text-amber-600"></i>
                                     Admin Panel
+                                </a>
+                                <a href="<?php echo BASE_URL; ?>/admin/classrooms_manage.php"
+                                   class="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                                    <i data-lucide="school" class="w-4 h-4 text-teal-600"></i>
+                                    Classrooms &amp; Routine
                                 </a>
                                 <div class="border-t border-slate-100 my-1"></div>
                             <?php endif; ?>

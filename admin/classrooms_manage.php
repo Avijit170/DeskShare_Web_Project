@@ -285,6 +285,206 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
     </div>
+
+    <!-- ═══════════════════ SECTION 2: DEPARTMENTAL ROUTINE ═══════════════════ -->
+    <div id="routineSection" class="bg-white border border-slate-200 rounded-xl shadow-sm p-6 mb-8">
+        <div class="mb-5">
+            <h2 class="text-lg font-bold text-slate-800">Assign Class via Departmental Routine</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Set which department, batch, course, and instructor occupies a classroom at a given day &amp; time. Time conflicts in the same room are blocked automatically.
+            </p>
+        </div>
+
+        <form method="POST" action="classrooms_manage.php" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-6 border-b border-slate-200">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="action" value="add_routine">
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Classroom *</label>
+                <select name="classroom_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+                    <option value="">Select room...</option>
+                    <?php foreach ($allClassrooms as $rm): ?>
+                        <option value="<?= (int) $rm['id'] ?>">
+                            <?= htmlspecialchars($rm['room_number'] . ' (' . $rm['building'] . ')', ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Day of Week *</label>
+                <select name="day_of_week" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+                    <?php foreach (ClassroomRoutine::DAYS as $day): ?>
+                        <option value="<?= $day ?>"><?= $day ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Start Time *</label>
+                <input type="time" name="start_time" required value="09:00"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">End Time *</label>
+                <input type="time" name="end_time" required value="10:30"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Department *</label>
+                <input type="text" name="department" required list="deptSuggestions" placeholder="e.g. SWE, CSE, BBA"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <datalist id="deptSuggestions">
+                    <option value="SWE">
+                    <option value="CSE">
+                    <option value="BBA">
+                    <option value="EEE">
+                    <option value="English">
+                    <option value="LLB">
+                </datalist>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Batch / Section *</label>
+                <input type="text" name="batch" required placeholder="e.g. Batch 33 (Sec A)"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Course Code *</label>
+                <input type="text" name="course_code" required placeholder="e.g. SWE 311"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Course Title *</label>
+                <input type="text" name="course_title" required placeholder="e.g. Software Architecture"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Faculty / Instructor Name *</label>
+                <input type="text" name="instructor_name" required placeholder="e.g. Dr. Rahman"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div class="flex items-end">
+                <button type="submit" class="btn-primary text-sm px-4 py-2 w-full">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    Add to Routine
+                </button>
+            </div>
+        </form>
+
+        <!-- Filter Routine Table -->
+        <form method="GET" action="classrooms_manage.php#routineSection" class="flex flex-wrap items-end gap-3 my-5">
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Day</label>
+                <select name="day" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">All Days</option>
+                    <?php foreach (ClassroomRoutine::DAYS as $d): ?>
+                        <option value="<?= $d ?>" <?= $routineFilters['day_of_week'] === $d ? 'selected' : '' ?>><?= $d ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Department</label>
+                <select name="dept" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">All Departments</option>
+                    <?php foreach ($departments as $d): ?>
+                        <option value="<?= htmlspecialchars($d, ENT_QUOTES, 'UTF-8') ?>" <?= $routineFilters['department'] === $d ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($d, ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Batch</label>
+                <select name="batch" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">All Batches</option>
+                    <?php foreach ($batches as $b): ?>
+                        <option value="<?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?>" <?= $routineFilters['batch'] === $b ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($b, ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Room</label>
+                <select name="room_id" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <option value="">All Rooms</option>
+                    <?php foreach ($allClassrooms as $rm): ?>
+                        <option value="<?= (int) $rm['id'] ?>" <?= (string) $routineFilters['classroom_id'] === (string) $rm['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($rm['room_number'], ENT_QUOTES, 'UTF-8') ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="btn-secondary text-sm px-3.5 py-1.5">Filter</button>
+            <a href="classrooms_manage.php#routineSection" class="text-xs text-slate-500 hover:text-teal-700 py-2">Reset</a>
+        </form>
+
+        <!-- Routine Table -->
+        <?php if (empty($routines)): ?>
+            <div class="p-8 text-center text-slate-500 text-sm bg-slate-50 rounded-xl">
+                No scheduled classes match the selected filters.
+            </div>
+        <?php else: ?>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Day &amp; Time</th>
+                            <th>Room</th>
+                            <th>Department &amp; Batch</th>
+                            <th>Course</th>
+                            <th>Instructor</th>
+                            <th class="text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($routines as $rt): ?>
+                        <tr>
+                            <td class="whitespace-nowrap">
+                                <div class="font-semibold text-slate-800 text-sm"><?= htmlspecialchars($rt['day_of_week'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="text-xs text-slate-500">
+                                    <?= date('g:i A', strtotime($rt['start_time'])) ?> &ndash; <?= date('g:i A', strtotime($rt['end_time'])) ?>
+                                </div>
+                            </td>
+                            <td class="font-medium text-teal-700 whitespace-nowrap">
+                                <?= htmlspecialchars($rt['room_number'], ENT_QUOTES, 'UTF-8') ?>
+                            </td>
+                            <td>
+                                <span class="chip chip-teal"><?= htmlspecialchars($rt['department'], ENT_QUOTES, 'UTF-8') ?></span>
+                                <span class="chip ml-1"><?= htmlspecialchars($rt['batch'], ENT_QUOTES, 'UTF-8') ?></span>
+                            </td>
+                            <td>
+                                <div class="font-semibold text-slate-800 text-sm"><?= htmlspecialchars($rt['course_code'], ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="text-xs text-slate-500"><?= htmlspecialchars($rt['course_title'], ENT_QUOTES, 'UTF-8') ?></div>
+                            </td>
+                            <td class="text-sm text-slate-700">
+                                <?= htmlspecialchars($rt['instructor_name'], ENT_QUOTES, 'UTF-8') ?>
+                            </td>
+                            <td class="text-right">
+                                <form method="POST" action="classrooms_manage.php" class="inline"
+                                      onsubmit="return confirm('Remove this class from the routine?');">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="action" value="delete_routine">
+                                    <input type="hidden" name="id" value="<?= (int) $rt['id'] ?>">
+                                    <button type="submit" class="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

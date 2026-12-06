@@ -117,6 +117,24 @@ CREATE TABLE IF NOT EXISTS class_routines (
     CONSTRAINT fk_cr_classroom FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- Table: routine_imports
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS routine_imports (
+    id                 INT          AUTO_INCREMENT PRIMARY KEY,
+    original_filename  VARCHAR(255) NOT NULL,
+    stored_filename    VARCHAR(255) NOT NULL,
+    department_hint    VARCHAR(100) DEFAULT NULL,
+    batch_hint         VARCHAR(60)  DEFAULT NULL,
+    ai_mode            VARCHAR(40)  NOT NULL DEFAULT 'built-in',
+    classrooms_created INT          NOT NULL DEFAULT 0,
+    routines_merged    INT          NOT NULL DEFAULT 0,
+    routines_skipped   INT          NOT NULL DEFAULT 0,
+    uploaded_by        INT          DEFAULT NULL,
+    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ri_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- SEED DATA
 -- ============================================================

@@ -65,6 +65,21 @@ class ClassroomRoutine {
                     FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
                 )
             ");
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS routine_imports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    original_filename TEXT NOT NULL,
+                    stored_filename TEXT NOT NULL,
+                    department_hint TEXT DEFAULT NULL,
+                    batch_hint TEXT DEFAULT NULL,
+                    ai_mode TEXT NOT NULL DEFAULT 'built-in',
+                    classrooms_created INTEGER NOT NULL DEFAULT 0,
+                    routines_merged INTEGER NOT NULL DEFAULT 0,
+                    routines_skipped INTEGER NOT NULL DEFAULT 0,
+                    uploaded_by INTEGER DEFAULT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )
+            ");
         } else {
             $this->db->exec("
                 CREATE TABLE IF NOT EXISTS classrooms (
@@ -95,6 +110,22 @@ class ClassroomRoutine {
                     INDEX idx_routine_lookup (classroom_id, day_of_week, start_time, end_time),
                     INDEX idx_dept_batch (department, batch),
                     CONSTRAINT fk_cr_classroom FOREIGN KEY (classroom_id) REFERENCES classrooms(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS routine_imports (
+                    id                 INT          AUTO_INCREMENT PRIMARY KEY,
+                    original_filename  VARCHAR(255) NOT NULL,
+                    stored_filename    VARCHAR(255) NOT NULL,
+                    department_hint    VARCHAR(100) DEFAULT NULL,
+                    batch_hint         VARCHAR(60)  DEFAULT NULL,
+                    ai_mode            VARCHAR(40)  NOT NULL DEFAULT 'built-in',
+                    classrooms_created INT          NOT NULL DEFAULT 0,
+                    routines_merged    INT          NOT NULL DEFAULT 0,
+                    routines_skipped   INT          NOT NULL DEFAULT 0,
+                    uploaded_by        INT          DEFAULT NULL,
+                    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT fk_ri_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
         }
@@ -465,6 +496,139 @@ class ClassroomRoutine {
         }
 
         return $result;
+    }
+
+    // ── AI PDF Routine Merge & Import History ─────────────────────────────────
+
+    /**
+     * Merge extracted routine entries into the database:
+     * auto-creates missing classrooms, merges/updates exact slot matches,
+     * inserts new non-conflicting slots, and records the import in routine_imports.
+     *
+     * @param array<int, array<string, mixed>> $entries
+     * @param array<string, mixed> $importMeta
+     * @return array{classrooms_created: int, routines_merged: int, routines_skipped: int}
+     */
+    public function mergeImportedRoutines(array $entries, array $importMeta = []): array {
+        $classroomsCreated = 0;
+        $routinesMerged    = 0;
+        $routinesSkipped   = 0;
+
+        $findRoom = $this->db->prepare("SELECT id FROM classrooms WHERE LOWER(room_number) = LOWER(?) LIMIT 1");
+        $findExact = $this->db->prepare(
+            "SELECT id FROM class_routines
+             WHERE classroom_id = ? AND day_of_week = ? AND start_time = ? AND end_time = ?
+             LIMIT 1"
+        );
+        $updateExact = $this->db->prepare(
+            "UPDATE class_routines
+             SET department = ?, batch = ?, course_code = ?, course_title = ?, instructor_name = ?
+             WHERE id = ?"
+        );
+
+        foreach ($entries as $entry) {
+            $roomNumber = trim((string) ($entry['room_number'] ?? ''));
+            $day        = (string) ($entry['day_of_week'] ?? '');
+            $startTime  = $this->normalizeTime((string) ($entry['start_time'] ?? ''));
+            $endTime    = $this->normalizeTime((string) ($entry['end_time'] ?? ''));
+
+            if ($roomNumber === '' || !in_array($day, self::DAYS, true) || $startTime === '' || $endTime === '' || $startTime >= $endTime) {
+                $routinesSkipped++;
+                continue;
+            }
+
+            // 1. Find or auto-create classroom according to the routine
+            $findRoom->execute([$roomNumber]);
+            $existingRoom = $findRoom->fetch(PDO::FETCH_ASSOC);
+            if ($existingRoom) {
+                $classroomId = (int) $existingRoom['id'];
+            } else {
+                $classroomId = $this->createClassroom([
+                    'room_number' => $roomNumber,
+                    'building'    => $entry['building'] ?? 'Academic Building',
+                    'room_type'   => $entry['room_type'] ?? 'lecture',
+                    'capacity'    => (int) ($entry['capacity'] ?? 45),
+                    'facilities'  => ($entry['room_type'] ?? '') === 'lab' ? 'Lab Workstations, Projector, AC' : 'Projector, Whiteboard, AC',
+                    'status'      => 'active',
+                ]);
+                $classroomsCreated++;
+            }
+
+            $department = trim((string) ($entry['department'] ?? 'General')) ?: 'General';
+            $batch      = trim((string) ($entry['batch'] ?? 'All Batches')) ?: 'All Batches';
+            $courseCode = trim((string) ($entry['course_code'] ?? 'COURSE')) ?: 'COURSE';
+            $courseTitle = trim((string) ($entry['course_title'] ?? $courseCode)) ?: $courseCode;
+            $instructor = trim((string) ($entry['instructor_name'] ?? 'TBA')) ?: 'TBA';
+
+            // 2. If exact slot exists for this room/day/time, merge (update) it cleanly
+            $findExact->execute([$classroomId, $day, $startTime, $endTime]);
+            $exactRow = $findExact->fetch(PDO::FETCH_ASSOC);
+            if ($exactRow) {
+                $updateExact->execute([$department, $batch, $courseCode, $courseTitle, $instructor, (int) $exactRow['id']]);
+                $routinesMerged++;
+                continue;
+            }
+
+            // 3. Otherwise check for partial overlap; insert if clear, skip if conflicting
+            if ($this->findConflict($classroomId, $day, $startTime, $endTime)) {
+                $routinesSkipped++;
+                continue;
+            }
+
+            $this->createRoutine([
+                'classroom_id'    => $classroomId,
+                'day_of_week'     => $day,
+                'start_time'      => $startTime,
+                'end_time'        => $endTime,
+                'department'      => $department,
+                'batch'           => $batch,
+                'course_code'     => $courseCode,
+                'course_title'    => $courseTitle,
+                'instructor_name' => $instructor,
+            ]);
+            $routinesMerged++;
+        }
+
+        // 4. Persist import log in database
+        if (!empty($importMeta['original_filename'])) {
+            $ins = $this->db->prepare(
+                "INSERT INTO routine_imports
+                 (original_filename, stored_filename, department_hint, batch_hint, ai_mode, classrooms_created, routines_merged, routines_skipped, uploaded_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+            $ins->execute([
+                (string) $importMeta['original_filename'],
+                (string) ($importMeta['stored_filename'] ?? ''),
+                ($d = trim((string) ($importMeta['department_hint'] ?? ''))) !== '' ? $d : null,
+                ($b = trim((string) ($importMeta['batch_hint'] ?? ''))) !== '' ? $b : null,
+                (string) ($importMeta['ai_mode'] ?? 'built-in'),
+                $classroomsCreated,
+                $routinesMerged,
+                $routinesSkipped,
+                !empty($importMeta['uploaded_by']) ? (int) $importMeta['uploaded_by'] : null,
+            ]);
+        }
+
+        return [
+            'classrooms_created' => $classroomsCreated,
+            'routines_merged'    => $routinesMerged,
+            'routines_skipped'   => $routinesSkipped,
+        ];
+    }
+
+    /**
+     * Return recent PDF routine imports saved in the database.
+     */
+    public function getRecentImports(int $limit = 10): array {
+        $limit = max(1, min(50, $limit));
+        $stmt = $this->db->query(
+            "SELECT ri.*, u.name AS uploader_name
+             FROM routine_imports ri
+             LEFT JOIN users u ON u.id = ri.uploaded_by
+             ORDER BY ri.id DESC
+             LIMIT {$limit}"
+        );
+        return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
     }
 
     private function normalizeTime(string $timeStr): string {

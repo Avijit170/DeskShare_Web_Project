@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../classes/Database.php';
 require_once __DIR__ . '/../classes/Auth.php';
 require_once __DIR__ . '/../classes/ClassroomRoutine.php';
+require_once __DIR__ . '/../classes/RoutinePdfParser.php';
 
 Auth::startSession();
 Auth::requireAdmin();
@@ -49,6 +50,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Routine entry removed.'];
             header('Location: classrooms_manage.php#routineSection');
             exit;
+        } elseif ($action === 'import_pdf') {
+            if (!isset($_FILES['routine_pdf']) || $_FILES['routine_pdf']['error'] !== UPLOAD_ERR_OK) {
+                throw new RuntimeException('Please select a valid PDF file to upload.');
+            }
+            $file = $_FILES['routine_pdf'];
+            if ($file['size'] > 10 * 1024 * 1024) {
+                throw new RuntimeException('PDF size exceeds the 10 MB limit.');
+            }
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            if ($ext !== 'pdf') {
+                throw new RuntimeException('Only .pdf files are allowed for routine import.');
+            }
+            $head = file_get_contents($file['tmp_name'], false, null, 0, 5);
+            if ($head !== '%PDF-') {
+                throw new RuntimeException('Invalid PDF file header.');
+            }
+
+            $uploadDir = __DIR__ . '/../uploads/routines';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            $storedName = bin2hex(random_bytes(16)) . '.pdf';
+            $destPath   = $uploadDir . '/' . $storedName;
+            if (!move_uploaded_file($file['tmp_name'], $destPath)) {
+                throw new RuntimeException('Failed to store uploaded PDF file.');
+            }
+
+            $deptHint  = trim((string) ($_POST['department_hint'] ?? ''));
+            $batchHint = trim((string) ($_POST['batch_hint'] ?? ''));
+
+            $parser    = new RoutinePdfParser();
+            $rawText   = $parser->extractTextFromPdf($destPath);
+            $parsed    = $parser->parseRoutineText($rawText, $deptHint, $batchHint);
+
+            if (empty($parsed['entries'])) {
+                throw new RuntimeException('No structured class routine entries could be extracted from this PDF. Ensure the PDF contains selectable text (not a scanned image).');
+            }
+
+            $summary = $model->mergeImportedRoutines($parsed['entries'], [
+                'original_filename' => basename((string) $file['name']),
+                'stored_filename'   => $storedName,
+                'department_hint'   => $deptHint,
+                'batch_hint'        => $batchHint,
+                'ai_mode'           => $parsed['mode'],
+                'uploaded_by'       => Auth::userId(),
+            ]);
+
+            $_SESSION['flash'] = [
+                'type' => 'success',
+                'msg'  => "AI PDF Merge complete ({$parsed['mode']}): {$summary['classrooms_created']} classroom(s) created, {$summary['routines_merged']} routine(s) merged/saved, {$summary['routines_skipped']} skipped.",
+            ];
+            header('Location: classrooms_manage.php#pdfImportSection');
+            exit;
         }
     } catch (Throwable $e) {
         $_SESSION['flash'] = ['type' => 'error', 'msg' => $e->getMessage()];
@@ -79,6 +133,7 @@ $allClassrooms = $model->getAllClassrooms(false);
 $routines      = $model->getRoutines($routineFilters);
 $departments   = $model->getDistinctDepartments();
 $batches       = $model->getDistinctBatches();
+$recentImports = $model->getRecentImports(8);
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -127,6 +182,85 @@ require_once __DIR__ . '/../includes/header.php';
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i> Student View
             </a>
         </div>
+    </div>
+
+    <!-- ═══════════════════ AI PDF ROUTINE IMPORTER ═══════════════════ -->
+    <div id="pdfImportSection" class="bg-gradient-to-r from-teal-50 via-white to-slate-50 border border-teal-200 rounded-xl shadow-sm p-6 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+            <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-700 text-white text-[11px] font-semibold mb-1.5">
+                    <i data-lucide="sparkles" class="w-3 h-3"></i> AI Routine Merger
+                </div>
+                <h2 class="text-lg font-bold text-slate-800">Upload Routine PDF &mdash; Auto-Setup Classrooms &amp; Merge Routines</h2>
+                <p class="text-xs text-slate-600 mt-0.5">
+                    Upload a departmental routine PDF. The AI will extract classes, automatically create any missing classrooms, merge routines without duplicates, and save everything in the database.
+                </p>
+            </div>
+        </div>
+
+        <form method="POST" action="classrooms_manage.php" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="action" value="import_pdf">
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Routine PDF File *</label>
+                <input type="file" name="routine_pdf" accept=".pdf,application/pdf" required
+                       class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Default Department (Optional)</label>
+                <input type="text" name="department_hint" placeholder="e.g. SWE, CSE, BBA"
+                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Default Batch (Optional)</label>
+                <input type="text" name="batch_hint" placeholder="e.g. Batch 33"
+                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            </div>
+
+            <div>
+                <button type="submit" class="btn-primary text-sm px-4 py-2 w-full">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
+                    Import &amp; Merge PDF
+                </button>
+            </div>
+        </form>
+
+        <?php if (!empty($recentImports)): ?>
+            <div class="mt-5 pt-4 border-t border-teal-100">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Recent PDF Imports (Saved in DB)</h3>
+                <div class="table-wrapper bg-white">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>PDF File</th>
+                                <th>Hints</th>
+                                <th>AI Mode</th>
+                                <th>Rooms Created</th>
+                                <th>Routines Merged</th>
+                                <th>Uploaded</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($recentImports as $imp): ?>
+                            <tr>
+                                <td class="font-medium text-slate-800 text-xs"><?= htmlspecialchars($imp['original_filename'], ENT_QUOTES, 'UTF-8') ?></td>
+                                <td class="text-xs text-slate-500">
+                                    <?= htmlspecialchars(($imp['department_hint'] ?: 'Auto') . ' / ' . ($imp['batch_hint'] ?: 'Auto'), ENT_QUOTES, 'UTF-8') ?>
+                                </td>
+                                <td><span class="chip chip-teal"><?= htmlspecialchars($imp['ai_mode'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                                <td class="text-xs font-semibold text-emerald-700">+<?= (int) $imp['classrooms_created'] ?></td>
+                                <td class="text-xs font-semibold text-teal-700"><?= (int) $imp['routines_merged'] ?></td>
+                                <td class="text-xs text-slate-500"><?= htmlspecialchars($imp['created_at'], ENT_QUOTES, 'UTF-8') ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- ═══════════════════ SECTION 1: CLASSROOMS ═══════════════════ -->

@@ -10,7 +10,10 @@ require_once __DIR__ . '/classes/ClassroomRoutine.php';
 
 $model = new ClassroomRoutine();
 
-$selectedDay  = in_array($_GET['day'] ?? '', ClassroomRoutine::DAYS, true) ? $_GET['day'] : date('l');
+$selectedDate = (isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date'])) ? $_GET['date'] : date('Y-m-d');
+$selectedDay  = in_array($_GET['day'] ?? '', ClassroomRoutine::DAYS, true)
+    ? $_GET['day']
+    : date('l', strtotime($selectedDate));
 $selectedTime = (isset($_GET['time']) && preg_match('/^\d{2}:\d{2}$/', $_GET['time'])) ? $_GET['time'] : date('H:i');
 
 $filters = [
@@ -99,16 +102,13 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
     <form method="GET" action="classrooms.php" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs mb-8">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
-                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Day</label>
-                <select name="day" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
-                    <?php foreach (ClassroomRoutine::DAYS as $d): ?>
-                        <option value="<?= $d ?>" <?= $selectedDay === $d ? 'selected' : '' ?>><?= $d ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Date (<?= htmlspecialchars($selectedDay, ENT_QUOTES, 'UTF-8') ?>)</label>
+                <input type="date" name="date" value="<?= htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8') ?>"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
             </div>
 
             <div>
-                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Time</label>
+                <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Class Time</label>
                 <input type="time" name="time" value="<?= htmlspecialchars($selectedTime, ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
             </div>
@@ -157,7 +157,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
         <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
             <div class="flex items-center gap-2 text-xs text-slate-500">
                 <i data-lucide="clock" class="w-3.5 h-3.5 text-teal-700"></i>
-                Showing status for <strong><?= htmlspecialchars($selectedDay, ENT_QUOTES, 'UTF-8') ?></strong> at <strong><?= date('g:i A', strtotime($selectedTime)) ?></strong>
+                Showing status for <strong><?= htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($selectedDay, ENT_QUOTES, 'UTF-8') ?>)</strong> at <strong><?= date('g:i A', strtotime($selectedTime)) ?></strong>
             </div>
             <div class="flex items-center gap-2">
                 <a href="classrooms.php" class="btn-secondary text-xs px-3 py-2">Reset to Now</a>

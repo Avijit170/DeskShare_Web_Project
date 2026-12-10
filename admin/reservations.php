@@ -104,7 +104,7 @@ include __DIR__ . '/../includes/header.php';
             <h1 class="text-2xl font-bold text-slate-800">Reservation Approvals & Log</h1>
             <p class="text-sm text-slate-500 mt-0.5">Approve, reject, or inspect all student resource bookings.</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
             <a href="<?= BASE_URL ?>/admin/export_csv.php" class="inline-flex items-center gap-1.5 btn-secondary text-sm px-4 py-2">
                 <i data-lucide="download" class="w-4 h-4"></i>
                 Export CSV
@@ -112,6 +112,10 @@ include __DIR__ . '/../includes/header.php';
             <a href="<?= BASE_URL ?>/dashboard.php" class="btn-secondary text-sm px-4 py-2">
                 <i data-lucide="layout-grid" class="w-4 h-4"></i>
                 Dashboard
+            </a>
+            <a href="<?= BASE_URL ?>/admin/classrooms_manage.php" class="btn-secondary text-sm px-4 py-2">
+                <i data-lucide="school" class="w-4 h-4"></i>
+                Classrooms
             </a>
             <a href="<?= BASE_URL ?>/admin/spaces_manage.php" class="btn-primary text-sm px-4 py-2">
                 <i data-lucide="layers" class="w-4 h-4"></i>

@@ -172,7 +172,7 @@ include __DIR__ . '/includes/header.php';
         ?>
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col">
             <!-- Image / Placeholder -->
-            <div class="relative h-48 bg-teal-700 overflow-hidden">
+            <div class="relative h-48 bg-gradient-to-br from-teal-600 to-teal-800 overflow-hidden">
                 <?php
                 $spCardImg = null;
                 if (!empty($space['image'])) {

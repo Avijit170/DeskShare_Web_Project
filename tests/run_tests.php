@@ -70,14 +70,15 @@ echo COLOR_BOLD . "=============================================================
 
 // ── Step 0: Establish Database Connection via Database::getInstance() ─────────
 
-require_once __DIR__ . '/../includes/config.php';
-require_once __DIR__ . '/../classes/Database.php';
-require_once __DIR__ . '/../classes/Auth.php';
-require_once __DIR__ . '/../classes/User.php';
-require_once __DIR__ . '/../classes/Space.php';
-require_once __DIR__ . '/../classes/Slot.php';
-require_once __DIR__ . '/../classes/Reservation.php';
-require_once __DIR__ . '/../classes/Uploader.php';
+require_once __DIR__ . '/../app/helpers.php';
+
+class_alias(\App\Core\Database::class, 'Database');
+class_alias(\App\Core\Auth::class, 'Auth');
+class_alias(\App\Core\Uploader::class, 'Uploader');
+class_alias(\App\Models\User::class, 'User');
+class_alias(\App\Models\Space::class, 'Space');
+class_alias(\App\Models\Slot::class, 'Slot');
+class_alias(\App\Models\Reservation::class, 'Reservation');
 
 // Cross-driver TestPDO wrapper: strips FOR UPDATE when run under SQLite
 class DeskShareTestPDO extends PDO {
@@ -482,7 +483,7 @@ try {
 section("9. Visit a missing URL -> custom 404 page");
 
 try {
-    $notFoundFile = __DIR__ . '/../404.php';
+    $notFoundFile = __DIR__ . '/../app/Views/404.php';
     if (file_exists($notFoundFile)) {
         $content = file_get_contents($notFoundFile);
         if (str_contains($content, 'http_response_code(404)') && str_contains($content, 'Page Not Found')) {
@@ -512,7 +513,7 @@ section("10. Open at 360px width -> no horizontal scroll, buttons usable");
 
 try {
     $css = file_get_contents(__DIR__ . '/../assets/css/custom.css');
-    $header = file_get_contents(__DIR__ . '/../includes/header.php');
+    $header = file_get_contents(__DIR__ . '/../app/Views/partials/header.php');
 
     // 10a: Viewport tag exists
     if (str_contains($header, '<meta name="viewport" content="width=device-width, initial-scale=1.0">')) {
@@ -573,7 +574,7 @@ try {
     }
 
     // 11c: CSV Export verified
-    $exportFile = __DIR__ . '/../admin/export_csv.php';
+    $exportFile = __DIR__ . '/../app/Controllers/AdminController.php';
     if (file_exists($exportFile)) {
         $exportCode = file_get_contents($exportFile);
         if (str_contains($exportCode, '\xEF\xBB\xBF') || str_contains($exportCode, "\xEF\xBB\xBF")) {
@@ -646,8 +647,8 @@ try {
     @unlink($tmpSpace);
 
     // 12c: Check display logic in profile.php and spaces.php
-    $profileCode = file_get_contents(__DIR__ . '/../profile.php');
-    $spacesCode  = file_get_contents(__DIR__ . '/../spaces.php');
+    $profileCode = file_get_contents(__DIR__ . '/../app/Views/profile.php');
+    $spacesCode  = file_get_contents(__DIR__ . '/../app/Views/spaces.php');
 
     if (str_contains($profileCode, 'uploads/avatars/') && str_contains($spacesCode, 'uploads/spaces/')) {
         pass("Image display paths correctly wired in UI", "profile.php and spaces.php check and render uploaded photos");

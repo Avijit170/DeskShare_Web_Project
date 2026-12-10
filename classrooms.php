@@ -69,7 +69,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
 
     <!-- Summary Stats -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+        <div class="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
             <div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
                 <i data-lucide="building-2" class="w-5 h-5"></i>
             </div>
@@ -78,7 +78,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
                 <div class="text-xl font-bold text-slate-900"><?= $totalRooms ?></div>
             </div>
         </div>
-        <div class="bg-white border border-emerald-200 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+        <div class="bg-white border border-emerald-200 rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
             <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <i data-lucide="door-open" class="w-5 h-5"></i>
             </div>
@@ -87,7 +87,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
                 <div class="text-xl font-bold text-emerald-700"><?= $freeCount ?></div>
             </div>
         </div>
-        <div class="bg-white border border-rose-200 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+        <div class="bg-white border border-rose-200 rounded-xl p-4 flex items-center gap-3.5 shadow-sm">
             <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center">
                 <i data-lucide="users" class="w-5 h-5"></i>
             </div>
@@ -99,7 +99,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
     </div>
 
     <!-- Filter Bar -->
-    <form method="GET" action="classrooms.php" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs mb-8">
+    <form method="GET" action="classrooms.php" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm mb-8">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
                 <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Date (<?= htmlspecialchars($selectedDay, ENT_QUOTES, 'UTF-8') ?>)</label>
@@ -183,7 +183,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
                 $next     = $rm['next_class'];
                 $schedule = $rm['day_schedule'];
             ?>
-            <div class="bg-white border <?= $isFree ? 'border-emerald-200' : 'border-rose-200' ?> rounded-2xl shadow-xs overflow-hidden flex flex-col">
+            <div class="bg-white border <?= $isFree ? 'border-emerald-200' : 'border-rose-200' ?> rounded-2xl shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col">
                 <!-- Card Top -->
                 <div class="p-5 flex-1">
                     <div class="flex items-start justify-between gap-2 mb-3">
@@ -291,7 +291,7 @@ if (!empty($filters['department']) || !empty($filters['batch'])) {
 
     <!-- Department & Batch Weekly Routine Table (shown when dept or batch is selected) -->
     <?php if (!empty($filters['department']) || !empty($filters['batch'])): ?>
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-xs p-6">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
             <h2 class="text-lg font-bold text-slate-900 mb-1">
                 Weekly Routine
                 <?= !empty($filters['department']) ? '— ' . htmlspecialchars($filters['department'], ENT_QUOTES, 'UTF-8') : '' ?>

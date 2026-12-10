@@ -40,7 +40,7 @@ $quickTopics = [
         <?php foreach ($quickTopics as $topic): ?>
             <button type="button"
                     data-ai-prompt="<?php echo htmlspecialchars($topic['prompt'], ENT_QUOTES, 'UTF-8'); ?>"
-                    class="ai-topic-btn flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-teal-500 hover:bg-teal-50/40 text-left transition-all shadow-xs">
+                    class="ai-topic-btn flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-teal-500 hover:bg-teal-50/40 text-left transition-all shadow-sm">
                 <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
                     <i data-lucide="<?php echo $topic['icon']; ?>" class="w-3.5 h-3.5"></i>
                 </span>

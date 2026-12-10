@@ -37,13 +37,13 @@ $pageTitle = 'Reserve Your Study Space';
 
             <?php if ($isLoggedIn): ?>
                 <!-- Logged-in greeting -->
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white/15 backdrop-blur-sm rounded-full text-white/90 text-sm font-medium mb-5">
-                    <i data-lucide="hand-wave" class="w-4 h-4"></i>
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/15 backdrop-blur-sm border border-white/20 rounded-full text-white text-sm font-medium mb-6">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
                     Welcome back, <?php echo $userName; ?>!
                 </div>
             <?php else: ?>
                 <!-- Tagline chip -->
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white/15 backdrop-blur-sm rounded-full text-white/90 text-sm font-medium mb-5">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/15 backdrop-blur-sm border border-white/20 rounded-full text-white text-sm font-medium mb-6">
                     <i data-lucide="zap" class="w-4 h-4 text-amber-300"></i>
                     Metropolitan University, Sylhet
                 </div>
@@ -54,31 +54,29 @@ $pageTitle = 'Reserve Your Study Space';
                 <span class="text-amber-300">Study Space</span>
             </h1>
 
-            <p class="text-lg sm:text-xl text-teal-100 mb-8 max-w-xl mx-auto">
-                Book desks, discussion cubes, project rooms and equipment at
-                Metropolitan University — peer-to-peer, in just a few clicks.
+            <p class="text-lg sm:text-xl text-teal-100 mb-9 max-w-2xl mx-auto leading-relaxed">
+                Book desks, discussion cubes, project rooms and equipment, track live empty classrooms, and get instant help from Campus AI.
             </p>
 
             <!-- CTA Buttons -->
-            <div class="flex flex-wrap items-center justify-center gap-4">
-                <a href="<?php echo BASE_URL; ?>/spaces.php"
-                   class="inline-flex items-center gap-2 btn-primary bg-white text-teal-700 hover:bg-teal-50
-                          border-transparent shadow-lg shadow-teal-900/20 text-base">
+            <div class="flex flex-wrap items-center justify-center gap-3.5">
+                <a href="<?php echo BASE_URL; ?>/spaces.php" class="btn-hero-white">
                     <i data-lucide="search" class="w-5 h-5"></i>
                     Browse Spaces
                 </a>
 
+                <a href="<?php echo BASE_URL; ?>/classrooms.php" class="btn-hero-outline">
+                    <i data-lucide="school" class="w-5 h-5"></i>
+                    Live Classrooms
+                </a>
+
                 <?php if ($isLoggedIn): ?>
-                    <a href="<?php echo BASE_URL; ?>/dashboard.php"
-                       class="inline-flex items-center gap-2 btn-secondary border-white text-white
-                              hover:bg-white/10 text-base">
+                    <a href="<?php echo BASE_URL; ?>/dashboard.php" class="btn-hero-outline">
                         <i data-lucide="layout-grid" class="w-5 h-5"></i>
                         My Dashboard
                     </a>
                 <?php else: ?>
-                    <a href="<?php echo BASE_URL; ?>/signup.php"
-                       class="inline-flex items-center gap-2 btn-secondary border-white text-white
-                              hover:bg-white/10 text-base">
+                    <a href="<?php echo BASE_URL; ?>/signup.php" class="btn-hero-outline">
                         <i data-lucide="user-plus" class="w-5 h-5"></i>
                         Sign Up Free
                     </a>
@@ -133,6 +131,39 @@ $pageTitle = 'Reserve Your Study Space';
             <h3 class="font-semibold text-slate-800 mb-1">Equipment</h3>
             <p class="text-sm text-slate-500">Arduino kits, Raspberry Pi labs and presentation gear.</p>
         </div>
+    </div>
+
+    <!-- Smart Campus Tools -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+        <a href="<?php echo BASE_URL; ?>/classrooms.php" class="card card-hover p-6 flex items-start gap-4 group">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <i data-lucide="school" class="w-6 h-6"></i>
+            </div>
+            <div class="flex-1">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 group-hover:text-teal-700 transition-colors">Live Classrooms &amp; Routine</h3>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all"></i>
+                </div>
+                <p class="text-sm text-slate-500 mt-1">
+                    See which rooms are free right now, which class is running, and filter full departmental routines by batch.
+                </p>
+            </div>
+        </a>
+
+        <a href="<?php echo BASE_URL; ?>/assistant.php" class="card card-hover p-6 flex items-start gap-4 group">
+            <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <div class="flex-1">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 group-hover:text-teal-700 transition-colors">Campus AI Assistant</h3>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all"></i>
+                </div>
+                <p class="text-sm text-slate-500 mt-1">
+                    Get instant help with exam study plans, CGPA calculations, FYP/thesis ideas, faculty emails, and booking tips.
+                </p>
+            </div>
+        </a>
     </div>
 </section>
 

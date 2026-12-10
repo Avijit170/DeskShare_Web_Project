@@ -42,15 +42,23 @@ $navItems = [
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>/assets/css/custom.css">
 
     <script>
-        // Tailwind custom config
+        // Tailwind custom config — preserve full teal scale alongside custom brand shades
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
                         teal: {
+                            50:  '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
                             700: '#0f766e',
                             800: '#0d6660',
                             900: '#0a5750',
+                            950: '#042f2e',
                         }
                     },
                     fontFamily: {
@@ -64,18 +72,18 @@ $navItems = [
 <body class="bg-slate-50 font-sans text-slate-800 antialiased min-h-screen flex flex-col">
 
 <!-- ═══════════════════════════════ NAVBAR ═══════════════════════════════ -->
-<header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+<header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-50 shadow-sm">
     <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
 
             <!-- Logo / Wordmark -->
             <a href="<?php echo BASE_URL; ?>/index.php"
-               class="flex items-center gap-2 group select-none">
-                <div class="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center">
+               class="flex items-center gap-2.5 group select-none">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-600 to-teal-800 flex items-center justify-center shadow-sm group-hover:shadow transition-shadow">
                     <i data-lucide="layout-dashboard" class="w-5 h-5 text-white"></i>
                 </div>
-                <span class="text-xl font-bold text-teal-700 tracking-tight group-hover:text-teal-800 transition-colors">
-                    DeskShare
+                <span class="text-xl font-bold text-slate-900 tracking-tight group-hover:text-teal-700 transition-colors">
+                    Desk<span class="text-teal-700">Share</span>
                 </span>
             </a>
 
@@ -186,7 +194,11 @@ $navItems = [
                 <?php if (Auth::userRole() === 'admin'): ?>
                     <a href="<?php echo BASE_URL; ?>/admin/index.php"
                        class="block px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-50">Admin Panel</a>
+                    <a href="<?php echo BASE_URL; ?>/admin/classrooms_manage.php"
+                       class="block px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-50">Manage Classrooms &amp; Routine</a>
                 <?php endif; ?>
+                <a href="<?php echo BASE_URL; ?>/dashboard.php"
+                   class="block px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-50">Dashboard</a>
                 <a href="<?php echo BASE_URL; ?>/profile.php"
                    class="block px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-50">My Profile</a>
                 <a href="<?php echo BASE_URL; ?>/logout.php"

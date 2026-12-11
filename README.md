@@ -9,6 +9,12 @@
 > **Peer-to-Peer Campus Study Space & Resource Reservation System**  
 > Developed for the **Department of Software Engineering**, **Metropolitan University, Sylhet**.
 
+## Project Documentation (PDFs)
+
+- **Project Proposal**: [DeskShare_Project_Proposal.pdf](docs/DeskShare_Project_Proposal.pdf)
+- **Technical Document**: [DeskShare_Technical_Document.pdf](docs/DeskShare_Technical_Document.pdf)
+- **User Guide**: [DeskShare_User_Guide.pdf](docs/DeskShare_User_Guide.pdf)
+
 ## Live Deployment (One-Click Docker on Railway / Render)
 
 Because DeskShare runs on **PHP 8 + MySQL** (GitHub Pages only supports static HTML/CSS), this repository includes a production `Dockerfile`, `docker-entrypoint.sh`, `railway.toml`, and `render.yaml`:

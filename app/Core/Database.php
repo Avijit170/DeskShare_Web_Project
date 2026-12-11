@@ -20,9 +20,11 @@ class Database
     public static function getInstance(): PDO
     {
         if (self::$instance === null) {
+            $port = defined('DB_PORT') ? DB_PORT : '3306';
             $dsn = 'mysql:host=' . DB_HOST
-                 . ';dbname='   . DB_NAME
-                 . ';charset='  . DB_CHARSET;
+                 . ';port='      . $port
+                 . ';dbname='    . DB_NAME
+                 . ';charset='   . DB_CHARSET;
 
             self::$instance = new PDO($dsn, DB_USER, DB_PASS, [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,

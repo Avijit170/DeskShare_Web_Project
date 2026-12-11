@@ -23,17 +23,19 @@ function log_msg(string $msg): void
     echo "[{$ts}] {$msg}" . PHP_EOL;
 }
 
-// ── Connection (no dbname yet) ────────────────────────────────────────────────
+// ── Connection (from config/database.php or env vars) ─────────────────────────
+require_once __DIR__ . '/../config/database.php';
 
-$host    = 'localhost';
-$user    = 'root';
-$pass    = '';
-$charset = 'utf8mb4';
-$dbName  = 'deskshare';
+$host    = DB_HOST;
+$port    = defined('DB_PORT') ? DB_PORT : '3306';
+$user    = DB_USER;
+$pass    = DB_PASS;
+$charset = DB_CHARSET;
+$dbName  = DB_NAME;
 
 try {
     $pdo = new PDO(
-        "mysql:host={$host};charset={$charset}",
+        "mysql:host={$host};port={$port};charset={$charset}",
         $user,
         $pass,
         [
@@ -42,10 +44,25 @@ try {
             PDO::ATTR_EMULATE_PREPARES   => false,
         ]
     );
-    log_msg("Connected to MySQL server at '{$host}'.");
+    log_msg("Connected to MySQL server at '{$host}:{$port}'.");
 } catch (PDOException $e) {
-    log_msg("ERROR: Could not connect to MySQL — " . $e->getMessage());
-    exit(1);
+    // Managed MySQL providers sometimes only allow connecting directly to the assigned dbname
+    try {
+        $pdo = new PDO(
+            "mysql:host={$host};port={$port};dbname={$dbName};charset={$charset}",
+            $user,
+            $pass,
+            [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]
+        );
+        log_msg("Connected directly to MySQL database '{$dbName}' at '{$host}:{$port}'.");
+    } catch (PDOException $e2) {
+        log_msg("ERROR: Could not connect to MySQL — " . $e2->getMessage());
+        exit(1);
+    }
 }
 
 // ── Create database ───────────────────────────────────────────────────────────
@@ -57,8 +74,7 @@ try {
     );
     log_msg("Database '{$dbName}' is ready.");
 } catch (PDOException $e) {
-    log_msg("ERROR: Could not create database — " . $e->getMessage());
-    exit(1);
+    log_msg("NOTE: Skipping CREATE DATABASE ({$e->getMessage()}); using '{$dbName}'.");
 }
 
 // ── Select database ───────────────────────────────────────────────────────────

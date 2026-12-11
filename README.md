@@ -9,6 +9,19 @@
 > **Peer-to-Peer Campus Study Space & Resource Reservation System**  
 > Developed for the **Department of Software Engineering**, **Metropolitan University, Sylhet**.
 
+## Live Deployment (One-Click Docker on Railway / Render)
+
+Because DeskShare runs on **PHP 8 + MySQL** (GitHub Pages only supports static HTML/CSS), this repository includes a production `Dockerfile`, `docker-entrypoint.sh`, `railway.toml`, and `render.yaml`:
+
+1. **Railway (Fastest — includes MySQL + PHP in one project)**:
+   - Create a New Project on [Railway](https://railway.app) → **Deploy from GitHub repo** (`Avijit170/DeskShare_Web_Project`).
+   - Add a **MySQL** service in the same project and link `MYSQL_URL=${{MySQL.MYSQL_URL}}` to the web service.
+   - Railway builds `Dockerfile`, auto-initializes tables/demo accounts via `database/init.php`, and gives you a public `https://*.up.railway.app` live link.
+2. **Render**:
+   - Create a Web Service from `Avijit170/DeskShare_Web_Project` (uses `render.yaml` + `Dockerfile`) and set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`.
+3. **Add Live Link to GitHub Repo**:
+   - Copy your live URL and paste it in **GitHub Repo → About (gear icon) → Website** so visitors can launch the live app directly from the repository sidebar.
+
 ---
 
 ## Table of Contents
